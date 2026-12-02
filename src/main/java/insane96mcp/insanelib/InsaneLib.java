@@ -22,6 +22,7 @@ import insane96mcp.insanelib.network.message.ServerConfigSyncMessage;
 import insane96mcp.insanelib.setup.*;
 import insane96mcp.insanelib.util.CreativeTabsUtils;
 import insane96mcp.insanelib.util.IntegratedPack;
+import insane96mcp.insanelib.util.KillCredit;
 import insane96mcp.insanelib.util.RecipeRemovalUtils;
 import net.minecraft.Util;
 import net.minecraft.data.PackOutput;
@@ -64,6 +65,7 @@ public class InsaneLib {
         modContainer.registerConfig(ModConfig.Type.COMMON, CONFIG.spec, MOD_ID + "/common.toml");
 
         ILAttributes.REGISTRY.register(eventBus);
+        ILAttachments.REGISTRY.register(eventBus);
         ILDataComponents.REGISTRY.register(eventBus);
         ILConditions.CONDITION_CODECS.register(eventBus);
         ILConditions.LOOT_CONDITIONS.register(eventBus);
@@ -95,6 +97,7 @@ public class InsaneLib {
         NeoForge.EVENT_BUS.addListener(RecipeRemovalUtils::removeRecipeRemovalTaggedRecipes);
         NeoForge.EVENT_BUS.addListener(RecipeRemovalUtils::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(ServerConfigSyncMessage::onServerStopped);
+        KillCredit.registerListeners(NeoForge.EVENT_BUS);
     }
 
     private void onRegisterCommands(RegisterCommandsEvent event) {

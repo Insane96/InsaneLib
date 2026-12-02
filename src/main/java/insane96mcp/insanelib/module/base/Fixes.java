@@ -61,6 +61,13 @@ public class Fixes extends Feature {
 	@Config(description = "If true, status connections (server list pings) that fail, e.g. when reset by the other side, will no longer log an \"Error sending packet clientbound/minecraft:disconnect\" error in the console.")
 	public static Boolean fixStatusDisconnectError = true;
 
+	@Config(description = "In vanilla, Looting is read from the item the killer is holding when the mob dies, even if it was killed in another way (e.g. shooting an arrow and then swapping to a sword with Looting). If true, only the weapon that killed the mob counts: projectiles use the weapon that shot them, and mobs dying without an attacker (e.g. burning) use the weapon that hit them in the last 5 seconds. Looting no longer works with anything not caused by a weapon (e.g. TNT, potions, Thorns). Other mods can enable this regardless of this option.")
+	public static Boolean fixLootingWeapon = false;
+
+	public static boolean shouldFixLootingWeapon() {
+		return Feature.isEnabled(Fixes.class) && fixLootingWeapon;
+	}
+
 	public static boolean shouldFixStatusDisconnectError() {
 		return Feature.isEnabled(Fixes.class) && fixStatusDisconnectError;
 	}
