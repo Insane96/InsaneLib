@@ -47,6 +47,8 @@ public class Module {
     private static final Set<String> skippedFeatures = new HashSet<>();
     // The specs containing the modules' options. Concurrent as mods are constructed in parallel
     private static final Set<ModConfigSpec> configSpecs = ConcurrentHashMap.newKeySet();
+    // The name of the module or feature enabled by each "Enable" toggle. Concurrent as mods are constructed in parallel
+    private static final Map<ModConfigSpec.ConfigValue<?>, String> enableToggles = new ConcurrentHashMap<>();
 
     private record FeatureAnnotation(String modId, ModFileScanData.AnnotationData annotationData, @Nullable ModConfig.Type configType) {
         @Nullable
@@ -207,6 +209,7 @@ public class Module {
             else {
                 typeConfig.enabledConfig = builder.define("Enable %s".formatted(this.name), this.enabledByDefault);
             }
+            registerEnableToggle(typeConfig.enabledConfig, this.name);
         }
         this.typeConfigs.put(configType, typeConfig);
     }
@@ -216,6 +219,19 @@ public class Module {
      */
     public static void registerConfigSpec(ModConfigSpec spec) {
         configSpecs.add(spec);
+    }
+
+    static void registerEnableToggle(ModConfigSpec.ConfigValue<Boolean> enabledConfig, String name) {
+        enableToggles.put(enabledConfig, name);
+    }
+
+    /**
+     * The name of the module or feature (which is also the name of its config section, if it has any option) enabled by
+     * the given config value, null if it's not the "Enable" toggle of a module or feature
+     */
+    @Nullable
+    public static String getEnableToggleName(ModConfigSpec.ConfigValue<?> configValue) {
+        return enableToggles.get(configValue);
     }
 
     public void readConfig(final ModConfigEvent event) {

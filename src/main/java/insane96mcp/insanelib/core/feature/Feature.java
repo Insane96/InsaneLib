@@ -215,6 +215,7 @@ public class Feature {
             if (!this.description.isEmpty())
                 this.getBuilder().comment(getDescription());
             enabledConfig = this.getBuilder().define("Enable " + getName(), enabledByDefault);
+            Module.registerEnableToggle(enabledConfig, getName());
         }
         else
             enabledConfig = null;

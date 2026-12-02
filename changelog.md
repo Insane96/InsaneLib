@@ -1,3 +1,7 @@
+# 2.5.4.0
+* Config screen: modules and features are now shown in a single row, with the button to enable / disable them next to the one to edit their options. Previously they were two separate rows, and all the modules' toggles were listed before the modules' sections
+* Now requires NeoForge 21.1.265 or above
+
 # 2.5.3.1
 * Fixed the `insanelib:feature_enabled` condition being false for SERVER features during the first data pack load, so their recipes were discarded until `/reload`. Data packs are loaded before the SERVER config, so until it's loaded the condition now reads the feature's and the module's toggles from the file NeoForge will load (the world's `serverconfig` override, `config/` or `defaultconfigs/`), using the default values if the file or the option is missing
 
