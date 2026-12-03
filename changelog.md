@@ -1,3 +1,9 @@
+# 2.5.6.0
+* Living entities now stay wet for 5 seconds (configurable) after touching water, rain, or being hit by a Splash or Lingering Water Bottle, dripping water in the meantime. Lava dries them. Being wet does nothing on its own, but other mods and data packs can use it
+  * Added the `insanelib:wet` entity sub predicate, usable in loot tables, advancements, enchantments, etc.
+  * Added the `/insanelib wetness` command to get, set, add and clear the time entities stay wet for
+  * Mods can use the `Wetness` class (`isWet`, `getTicks`, `setTicks`, `wet`, `dry`)
+
 # 2.5.5.0
 * Looting can now depend on the weapon that killed the mob, instead of what the killer is holding when the mob dies (e.g. shooting an arrow and then swapping to a sword with Looting no longer works). Disabled by default, can be enabled in the config or by other mods
   * Projectiles use the weapon that shot them. If they weren't shot by a weapon (e.g. snowballs), Looting isn't applied

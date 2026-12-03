@@ -69,6 +69,7 @@ public class InsaneLib {
         ILDataComponents.REGISTRY.register(eventBus);
         ILConditions.CONDITION_CODECS.register(eventBus);
         ILConditions.LOOT_CONDITIONS.register(eventBus);
+        ILConditions.ENTITY_SUB_PREDICATES.register(eventBus);
         ILGlobalLootModifiers.REGISTRY.register(eventBus);
         ILLootFunctions.REGISTRY.register(eventBus);
         ILCriteriaTriggers.REGISTRY.register(eventBus);

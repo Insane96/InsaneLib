@@ -34,6 +34,7 @@
 		"PlayerMixin",
 		"ProjectileWeaponItemMixin",
 		"ReloadableServerRegistriesMixin",
+		"ThrownPotionMixin",
 		"ThrownTridentMixin",
 		"accessor.CreeperAccessor",
 		"accessor.ExplosionAccessor",

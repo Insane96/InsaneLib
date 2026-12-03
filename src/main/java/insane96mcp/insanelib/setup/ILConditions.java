@@ -7,6 +7,8 @@ import insane96mcp.insanelib.data.FeatureEnabledLootCondition;
 import insane96mcp.insanelib.data.condition.BlockTagCondition;
 import insane96mcp.insanelib.data.condition.KillerHasAdvancementCondition;
 import insane96mcp.insanelib.data.condition.NonPlayerArisedDropCondition;
+import insane96mcp.insanelib.data.predicate.WetPredicate;
+import net.minecraft.advancements.critereon.EntitySubPredicate;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 import net.neoforged.neoforge.common.conditions.ICondition;
@@ -20,6 +22,9 @@ public class ILConditions {
 
     public static final DeferredRegister<LootItemConditionType> LOOT_CONDITIONS =
             DeferredRegister.create(Registries.LOOT_CONDITION_TYPE, InsaneLib.MOD_ID);
+
+    public static final DeferredRegister<MapCodec<? extends EntitySubPredicate>> ENTITY_SUB_PREDICATES =
+            DeferredRegister.create(Registries.ENTITY_SUB_PREDICATE_TYPE, InsaneLib.MOD_ID);
 
     public static final DeferredHolder<MapCodec<? extends ICondition>, MapCodec<FeatureEnabledCondition>> FEATURE_ENABLED =
             CONDITION_CODECS.register("feature_enabled", () -> FeatureEnabledCondition.CODEC);
@@ -35,4 +40,7 @@ public class ILConditions {
 
     public static final DeferredHolder<LootItemConditionType, LootItemConditionType> NON_PLAYER_ARISED_DROP =
             LOOT_CONDITIONS.register("non_player_arised_drop", () -> new LootItemConditionType(NonPlayerArisedDropCondition.CODEC));
+
+    public static final DeferredHolder<MapCodec<? extends EntitySubPredicate>, MapCodec<WetPredicate>> WET =
+            ENTITY_SUB_PREDICATES.register("wet", () -> WetPredicate.CODEC);
 }
