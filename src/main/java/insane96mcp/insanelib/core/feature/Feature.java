@@ -5,6 +5,7 @@ import insane96mcp.insanelib.core.feature.config.*;
 import insane96mcp.insanelib.data.ObjTag;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
@@ -21,6 +22,7 @@ public class Feature {
     private String description;
     private ModConfigSpec.ConfigValue<Boolean> enabledConfig;
     private Module module;
+    private ModConfig.Type configType;
 
     private boolean enabledByDefault;
     private boolean canBeDisabled;
@@ -62,6 +64,10 @@ public class Feature {
 
     protected Feature() {}
 
+    void setConfigType(ModConfig.Type configType) {
+        this.configType = configType;
+    }
+
     public void init(Module module, boolean enabledByDefault, boolean canBeDisabled) {
         this.module = module;
         this.enabledByDefault = enabledByDefault;
@@ -76,7 +82,12 @@ public class Feature {
         if (!name.isBlank())
             return name;
 
-        return fieldNameToConfigOption(this.getClass().getSimpleName()).replaceAll("(?i)feature", "").trim();
+        // Strips the words Feature, Server, Client and Common from the class name
+        String className = this.getClass().getSimpleName();
+        String stripped = className.replaceAll("(Feature|Server|Client|Common)(?![a-z])", "");
+        if (stripped.isBlank())
+            stripped = className;
+        return fieldNameToConfigOption(stripped).trim();
     }
 
     private String extractDescription() {
@@ -90,8 +101,26 @@ public class Feature {
         return enabled && this.isModuleEnabled();
     }
 
+    /**
+     * @return true if the module is enabled in the config of this feature's config type
+     */
     public boolean isModuleEnabled() {
-        return this.module.isEnabled();
+        return this.module.isEnabled(this.configType);
+    }
+
+    /**
+     * Same as {@link #isEnabled()}, but also correct while data packs are being loaded: a SERVER config is loaded only
+     * when the server is about to start, so on the first data pack load its values are read from the file.
+     */
+    public boolean isEnabledForDataLoading() {
+        if (this.configType != ModConfig.Type.SERVER)
+            return this.isEnabled();
+        ModConfig modConfig = this.module.getModConfig(this.configType);
+        if (modConfig == null || modConfig.getLoadedConfig() != null)
+            return this.isEnabled();
+        var config = ServerConfigFileReader.read(modConfig);
+        boolean featureEnabled = !this.canBeDisabled || ServerConfigFileReader.getBoolean(config, this.enabledConfig.getPath(), this.enabledByDefault);
+        return featureEnabled && this.module.isEnabledIn(this.configType, config);
     }
 
     public void setEnabled(boolean enabled) {
@@ -111,6 +140,13 @@ public class Feature {
         return module;
     }
 
+    /**
+     * The config type (file) this feature is in, specified with {@link ConfigType} or the module's default one
+     */
+    public ModConfig.Type getConfigType() {
+        return configType;
+    }
+
     public String getName() {
         return name;
     }
@@ -120,7 +156,7 @@ public class Feature {
     }
 
     public ModConfigSpec.Builder getBuilder() {
-        return this.module.configBuilder;
+        return this.module.getConfigBuilder(this.configType);
     }
 
     HashMap<Field, ConfigOption<?>> configOptions = new HashMap<>();
@@ -177,8 +213,9 @@ public class Feature {
     public final void loadConfig() {
         if (this.canBeDisabled) {
             if (!this.description.isEmpty())
-                this.module.configBuilder.comment(getDescription());
-            enabledConfig = this.module.configBuilder.define("Enable " + getName(), enabledByDefault);
+                this.getBuilder().comment(getDescription());
+            enabledConfig = this.getBuilder().define("Enable " + getName(), enabledByDefault);
+            Module.registerEnableToggle(enabledConfig, getName());
         }
         else
             enabledConfig = null;
@@ -241,13 +278,13 @@ public class Feature {
 
     public void pushConfig() {
         if (!description.isEmpty())
-            this.module.configBuilder.comment(this.getDescription());
+            this.getBuilder().comment(this.getDescription());
 
-        this.module.configBuilder.push(this.getName());
+        this.getBuilder().push(this.getName());
     }
 
     protected void popConfig() {
-        this.module.configBuilder.pop();
+        this.getBuilder().pop();
     }
 
     public void registerEvents() {
@@ -266,12 +303,25 @@ public class Feature {
 
     public static boolean isEnabled(Class<? extends Feature> feature) {
         Feature f = get(feature);
-        return f != null && f.isEnabled();
+        if (f != null)
+            return f.isEnabled();
+        if (Module.isFeatureSkipped(feature))
+            return false;
+        throw new IllegalStateException("Feature %s is not loaded. Check that it's annotated with @LoadFeature with a module registered by an ILModConfig (see the warnings in the log)".formatted(feature.getName()));
     }
 
     public static boolean isEnabled(String featureName) {
         return Module.getFeature(featureName)
                 .map(Feature::isEnabled)
+                .orElse(false);
+    }
+
+    /**
+     * @see #isEnabledForDataLoading()
+     */
+    public static boolean isEnabledForDataLoading(String featureName) {
+        return Module.getFeature(featureName)
+                .map(Feature::isEnabledForDataLoading)
                 .orElse(false);
     }
 
