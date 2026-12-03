@@ -5,17 +5,25 @@ import insane96mcp.insanelib.core.feature.LoadFeature;
 import insane96mcp.insanelib.core.feature.config.Config;
 import insane96mcp.insanelib.network.message.CreeperDataSyncMessage;
 import insane96mcp.insanelib.util.MCUtils;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 @LoadFeature(description = "Various fixes and improvements")
@@ -45,6 +53,23 @@ public class Fixes extends Feature {
 
 	@Config(description = "If true, falling blocks going through an End portal will no longer be duplicated.")
 	public static Boolean fixFallingBlockDupe = true;
+
+	@Config(description = "Prevents endermen from teleporting inside full blocks that can be passed through (e.g. cobwebs, powder snow, or leaves with mods that make them pass through), where they can get stuck. Also prevents them from teleporting on top of such blocks if they would fall through them.")
+	public static Boolean fixEndermanTeleportingInsideBlocks = true;
+
+	@Config(description = "If true, status connections (server list pings) that fail, e.g. when reset by the other side, will no longer log an \"Error sending packet clientbound/minecraft:disconnect\" error in the console.")
+	public static Boolean fixStatusDisconnectError = true;
+
+	@Config(description = "In vanilla, Looting is read from the item the killer is holding when the mob dies, even if it was killed in another way (e.g. shooting an arrow and then swapping to a sword with Looting). If true, only the weapon that killed the mob counts: projectiles use the weapon that shot them, and mobs dying without an attacker (e.g. burning) use the weapon that hit them in the last 5 seconds. Looting no longer works with anything not caused by a weapon (e.g. TNT, potions, Thorns). Other mods can enable this regardless of this option.")
+	public static Boolean fixLootingWeapon = false;
+
+	public static boolean shouldFixLootingWeapon() {
+		return Feature.isEnabled(Fixes.class) && fixLootingWeapon;
+	}
+
+	public static boolean shouldFixStatusDisconnectError() {
+		return Feature.isEnabled(Fixes.class) && fixStatusDisconnectError;
+	}
 
 	public static boolean shouldFixFallingBlockDupe() {
 		return Feature.isEnabled(Fixes.class) && fixFallingBlockDupe;
@@ -88,6 +113,35 @@ public class Fixes extends Feature {
 		if (attributeInstance == null)
 			return;
 		attributeInstance.removeModifier(LEADER_ZOMBIE_BONUS_ID);
+	}
+
+	@SubscribeEvent(priority = EventPriority.LOWEST)
+	public void onEndermanTeleport(EntityTeleportEvent.EnderEntity event) {
+		if (!this.isEnabled()
+				|| !fixEndermanTeleportingInsideBlocks
+				|| !(event.getEntity() instanceof EnderMan enderMan))
+			return;
+
+		if (wouldLandInPassThroughBlock(enderMan, event.getTargetX(), event.getTargetY(), event.getTargetZ()))
+			event.setCanceled(true);
+	}
+
+	/**
+	 * The event is fired once the landing position has been found, so the target is where the enderman would be teleported to.
+	 * Full blocks with collision are ignored as vanilla already rejects them, so without pass through blocks nothing changes for solid blocks.
+	 */
+	private static boolean wouldLandInPassThroughBlock(EnderMan enderMan, double x, double y, double z) {
+		Level level = enderMan.level();
+		// Blocks with a context dependent collision can count as solid, while still letting the enderman fall through
+		BlockPos floorPos = BlockPos.containing(x, y, z).below();
+		BlockState floorState = level.getBlockState(floorPos);
+		if (Block.isShapeFullBlock(floorState.getShape(level, floorPos))
+				&& floorState.getCollisionShape(level, floorPos, CollisionContext.of(enderMan)).isEmpty())
+			return true;
+
+		AABB landingBox = enderMan.getDimensions(enderMan.getPose()).makeBoundingBox(x, y, z);
+		return BlockPos.betweenClosedStream(landingBox)
+				.anyMatch(pos -> Block.isShapeFullBlock(level.getBlockState(pos).getShape(level, pos)));
 	}
 
 	public static float getFlyingSpeed(Player player, float original) {

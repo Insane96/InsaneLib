@@ -19,12 +19,15 @@ import net.minecraft.core.component.PatchedDataComponentMap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.event.DefaultDataComponentsBoundEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 
 import javax.annotation.Nullable;
 import java.util.*;
@@ -90,10 +93,47 @@ public class ItemComponentsFeature extends Feature {
             return;
         }
 
+        int affectedItems = recomputePatches();
+        InsaneLib.LOGGER.info("ItemComponents: applied components to {} items", affectedItems);
+    }
+
+    /**
+     * When the world is loaded default components are bound before the {@code MinecraftServer} exists, so before SERVER configs are
+     * loaded: programmatic providers of SERVER features saw the default values (or the ones of the previous world).
+     * SERVER configs are loaded right before this event. No sync needed, as no player is connected yet.
+     * Low priority so that {@code JsonFeature}s of SERVER features have already re-read their jsons.
+     */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public void onServerAboutToStart(ServerAboutToStartEvent event) {
+        int affectedItems = recomputePatches();
+        InsaneLib.LOGGER.debug("ItemComponents: applied components to {} items after SERVER configs were loaded", affectedItems);
+    }
+
+    /**
+     * Called by {@code ILModConfig} on the server thread when a SERVER config is reloaded while the server is running
+     * (e.g. the file edited by hand), as programmatic providers may read its values. Clients are synced only if the
+     * patches changed.
+     */
+    public static void onServerConfigReloaded(MinecraftServer server) {
+        Map<Identifier, DataComponentPatch> previousPatches = ItemComponentsReloadListener.SYNCED_PATCHES;
+        int affectedItems = recomputePatches();
+        if (ItemComponentsReloadListener.SYNCED_PATCHES.equals(previousPatches))
+            return;
+        InsaneLib.LOGGER.info("ItemComponents: SERVER config reloaded, applied components to {} items", affectedItems);
+        for (ServerPlayer player : server.getPlayerList().getPlayers())
+            ItemComponentsSyncMessage.sync(ItemComponentsReloadListener.SYNCED_PATCHES, player);
+    }
+
+    /**
+     * Replaces {@link ItemComponentsReloadListener#PATCHED_COMPONENTS} and {@link ItemComponentsReloadListener#SYNCED_PATCHES}
+     * with the programmatic patches, the data pack definitions applied on top and finally the post processors.
+     * @return the number of items patched
+     */
+    private static int recomputePatches() {
         HolderLookup.Provider registries = ItemComponentsReloadListener.registries;
         if (registries == null) {
             InsaneLib.LOGGER.error("ItemComponents: registries not available, skipping");
-            return;
+            return 0;
         }
         RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, registries);
 
@@ -122,10 +162,10 @@ public class ItemComponentsFeature extends Feature {
             }
         }
 
-        if (ItemComponentsReloadListener.DEFINITIONS.isEmpty() && allComponents.isEmpty() && allRemovals.isEmpty()) {
+        if (ItemComponentsReloadListener.DEFINITIONS.isEmpty() && ItemComponentsReloadListener.POST_PROCESSORS.isEmpty() && allComponents.isEmpty() && allRemovals.isEmpty()) {
             ItemComponentsReloadListener.PATCHED_COMPONENTS = Map.of();
             ItemComponentsReloadListener.SYNCED_PATCHES = Map.of();
-            return;
+            return 0;
         }
 
         // Sort by priority ascending so higher priority definitions are applied last and win
@@ -205,6 +245,10 @@ public class ItemComponentsFeature extends Feature {
             }
         }
 
+        // Post processors: transform the final values, after both programmatic patches and data pack definitions
+        for (ItemComponentsReloadListener.PostProcessor<?> postProcessor : ItemComponentsReloadListener.POST_PROCESSORS)
+            applyPostProcessor(postProcessor, registries, allComponents, allRemovals);
+
         Set<Item> affectedItems = new HashSet<>();
         affectedItems.addAll(allComponents.keySet());
         affectedItems.addAll(allRemovals.keySet());
@@ -220,8 +264,7 @@ public class ItemComponentsFeature extends Feature {
         }
         ItemComponentsReloadListener.PATCHED_COMPONENTS = Map.copyOf(patchedComponents);
         ItemComponentsReloadListener.SYNCED_PATCHES = Map.copyOf(syncedPatches);
-
-        InsaneLib.LOGGER.info("ItemComponents: applied components to {} items", affectedItems.size());
+        return affectedItems.size();
     }
 
     @SubscribeEvent
@@ -235,6 +278,35 @@ public class ItemComponentsFeature extends Feature {
         }
         else {
             ItemComponentsSyncMessage.sync(ItemComponentsReloadListener.SYNCED_PATCHES, event.getPlayer());
+        }
+    }
+
+    /**
+     * Runs the post processor on every item having the component, either set by a patch or unpatched. Items whose
+     * component was removed are skipped. Only items whose value actually changes get an entry in {@code allComponents}.
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> void applyPostProcessor(ItemComponentsReloadListener.PostProcessor<T> postProcessor, HolderLookup.Provider registries, Map<Item, Map<DataComponentType<?>, Object>> allComponents, Map<Item, Set<DataComponentType<?>>> allRemovals) {
+        DataComponentType<T> type = postProcessor.type();
+        for (Item item : BuiltInRegistries.ITEM) {
+            if (allRemovals.getOrDefault(item, Set.of()).contains(type))
+                continue;
+            Map<DataComponentType<?>, Object> setMap = allComponents.get(item);
+            T value = setMap != null && setMap.containsKey(type)
+                    ? (T) setMap.get(type)
+                    : ItemComponentsReloadListener.getUnpatchedComponents(item).get(type);
+            if (value == null)
+                continue;
+            T processed;
+            try {
+                processed = postProcessor.processor().process(registries, item, value);
+            } catch (Exception e) {
+                InsaneLib.LOGGER.error("ItemComponents: post processor for component '{}' failed on item {}: {}", BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(type), BuiltInRegistries.ITEM.getKey(item), e.getMessage());
+                continue;
+            }
+            if (processed == null || processed.equals(value))
+                continue;
+            allComponents.computeIfAbsent(item, k -> new LinkedHashMap<>()).put(type, processed);
         }
     }
 

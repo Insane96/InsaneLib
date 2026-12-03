@@ -3,12 +3,18 @@ package insane96mcp.insanelib.command;
 import com.google.gson.JsonElement;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.serialization.JsonOps;
+import insane96mcp.insanelib.module.base.Wetness;
 import insane96mcp.insanelib.module.base.items.ItemComponentsReloadListener;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.TimeArgument;
 import net.minecraft.commands.arguments.item.ItemArgument;
 import net.minecraft.commands.arguments.item.ItemInput;
 import net.minecraft.core.component.DataComponentMap;
@@ -18,9 +24,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.stats.Stats;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 
+import java.util.List;
+import java.util.function.ToIntFunction;
+
 public class ILCommand {
+    private static final SimpleCommandExceptionType NOT_LIVING_ENTITY = new SimpleCommandExceptionType(Component.literal("Only living entities can be wet"));
+
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context) {
         dispatcher.register(Commands.literal("insanelib").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("set_time_played")
@@ -53,7 +65,54 @@ public class ILCommand {
                                         ctx.getSource().sendSuccess(() -> Component.literal("  " + typeId + ": " + value), false);
                                     }
                                     return 1;
-                                }))));
+                                })))
+                .then(wetness()));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> wetness() {
+        return Commands.literal("wetness")
+                .then(Commands.literal("get")
+                        .then(Commands.argument("entity", EntityArgument.entity())
+                                .executes(ctx -> {
+                                    if (!(EntityArgument.getEntity(ctx, "entity") instanceof LivingEntity living))
+                                        throw NOT_LIVING_ENTITY.create();
+                                    int ticks = Wetness.getTicks(living);
+                                    ctx.getSource().sendSuccess(() -> living.getDisplayName().copy()
+                                            .append(Wetness.isWet(living) ? " is wet (%d ticks left)".formatted(ticks) : " is not wet"), false);
+                                    return ticks;
+                                })))
+                .then(Commands.literal("set")
+                        .then(Commands.argument("entities", EntityArgument.entities())
+                                .then(Commands.argument("time", TimeArgument.time())
+                                        .executes(ctx -> {
+                                            int time = IntegerArgumentType.getInteger(ctx, "time");
+                                            return setWetness(ctx, living -> time);
+                                        }))))
+                .then(Commands.literal("add")
+                        .then(Commands.argument("entities", EntityArgument.entities())
+                                .then(Commands.argument("time", TimeArgument.time())
+                                        .executes(ctx -> {
+                                            int time = IntegerArgumentType.getInteger(ctx, "time");
+                                            return setWetness(ctx, living -> Math.clamp((long) Wetness.getTicks(living) + time, 0, Integer.MAX_VALUE));
+                                        }))))
+                .then(Commands.literal("clear")
+                        .then(Commands.argument("entities", EntityArgument.entities())
+                                .executes(ctx -> setWetness(ctx, living -> 0))));
+    }
+
+    /**
+     * @return the amount of living entities changed
+     */
+    private static int setWetness(CommandContext<CommandSourceStack> ctx, ToIntFunction<LivingEntity> ticks) throws CommandSyntaxException {
+        List<LivingEntity> livingEntities = EntityArgument.getEntities(ctx, "entities").stream()
+                .filter(LivingEntity.class::isInstance)
+                .map(LivingEntity.class::cast)
+                .toList();
+        if (livingEntities.isEmpty())
+            throw NOT_LIVING_ENTITY.create();
+        livingEntities.forEach(living -> Wetness.setTicks(living, ticks.applyAsInt(living)));
+        ctx.getSource().sendSuccess(() -> Component.literal("Changed the wetness of %d entities".formatted(livingEntities.size())), true);
+        return livingEntities.size();
     }
 
     private static <T> String encodeComponent(TypedDataComponent<T> component, RegistryOps<JsonElement> ops) {
