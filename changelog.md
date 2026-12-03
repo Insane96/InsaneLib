@@ -1,3 +1,8 @@
+# 3.1.0.1-beta
+* Updated to NeoForge 26.1.2.130, now the minimum version required
+* Fixed crash at startup with NeoForge 26.1.2.117 or newer
+* When Looting depends on the weapon that killed the mob, it now also increases the amount of items dropped by mobs that died without an attacker (e.g. fire, fall) shortly after being hit. Previously only the chance of rare drops and equipment was affected
+
 # 3.1.0.0-beta
 * Ported the changes from 2.4.36.1 to 2.5.6.0 from 1.21.1
 

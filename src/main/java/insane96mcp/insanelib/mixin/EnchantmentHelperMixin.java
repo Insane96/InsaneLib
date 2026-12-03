@@ -16,7 +16,7 @@ public class EnchantmentHelperMixin {
 	/**
 	 * Ordinal 0 is for the enchantments of the killed entity, 1 for the attacker's ones. See {@link KillCredit}
 	 */
-	@WrapOperation(method = "processEquipmentDropChance(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;F)F", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/enchantment/EnchantmentHelper;runIterationOnEquipment(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/enchantment/EnchantmentHelper$EnchantmentInSlotVisitor;)V", ordinal = 1))
+	@WrapOperation(method = "processEquipmentDropChance(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;FLnet/minecraft/world/entity/EquipmentSlot;)F", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/enchantment/EnchantmentHelper;runIterationOnEquipment(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/enchantment/EnchantmentHelper$EnchantmentInSlotVisitor;)V", ordinal = 1))
 	private static void insanelib$useKillingWeapon(LivingEntity attacker, EnchantmentHelper.EnchantmentInSlotVisitor visitor, Operation<Void> original, @Local(argsOnly = true) DamageSource damageSource) {
 		KillCredit credit = new KillCredit(attacker, KillCredit.getWeapon(damageSource));
 		if (!KillCredit.isEnabled() || credit.isHoldingWeapon()) {
