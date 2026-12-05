@@ -1,6 +1,8 @@
 package insane96mcp.insanelib.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import insane96mcp.insanelib.core.feature.Feature;
 import insane96mcp.insanelib.event.ILEventFactory;
 import insane96mcp.insanelib.module.base.Fixes;
@@ -10,6 +12,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,8 +21,32 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin extends Entity {
+    /**
+     * Health read from NBT that was capped by the max health (MC-17876): when loading, the max health doesn't include
+     * the equipment's attribute modifiers yet. Restored after the equipment is detected in the first tick.
+     */
+    @Unique
+    @Nullable
+    private Float insanelib$healthToRestore = null;
+
     public LivingEntityMixin(EntityType<?> entityType, Level level) {
         super(entityType, level);
+    }
+
+    @WrapOperation(method = "readAdditionalSaveData", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setHealth(F)V"))
+    private void insanelib$storeCappedHealth(LivingEntity entity, float health, Operation<Void> original) {
+        original.call(entity, health);
+        if (health > entity.getHealth() && Fixes.shouldFixHealthAboveMaxOnLoad())
+            this.insanelib$healthToRestore = health;
+    }
+
+    @Inject(method = "detectEquipmentUpdates", at = @At("RETURN"))
+    private void insanelib$restoreCappedHealth(CallbackInfo ci) {
+        if (this.insanelib$healthToRestore == null)
+            return;
+        if (this.insanelib$healthToRestore > self().getHealth())
+            self().setHealth(this.insanelib$healthToRestore);
+        this.insanelib$healthToRestore = null;
     }
 
     @ModifyExpressionValue(method = "jumpFromGround", at = @At(value = "CONSTANT", args = "doubleValue=0.2"))

@@ -64,6 +64,13 @@ public class Fixes extends Feature {
 	@Config(description = "In vanilla, Looting is read from the item the killer is holding when the mob dies, even if it was killed in another way (e.g. shooting an arrow and then swapping to a sword with Looting). If true, only the weapon that killed the mob counts: projectiles use the weapon that shot them, and mobs dying without an attacker (e.g. burning) use the weapon that hit them in the last 5 seconds. Looting no longer works with anything not caused by a weapon (e.g. TNT, potions, Thorns). Other mods can enable this regardless of this option.")
 	public static Boolean fixLootingWeapon = false;
 
+	@Config(description = "If true, https://bugs.mojang.com/browse/MC-17876 will be fixed: when loading, health above the base max health (e.g. given by armor) is no longer lost, since the max health doesn't include the equipment's attribute modifiers yet.")
+	public static Boolean fixHealthAboveMaxOnLoad = true;
+
+	public static boolean shouldFixHealthAboveMaxOnLoad() {
+		return Feature.isEnabled(Fixes.class) && fixHealthAboveMaxOnLoad;
+	}
+
 	public static boolean shouldFixLootingWeapon() {
 		return Feature.isEnabled(Fixes.class) && fixLootingWeapon;
 	}
