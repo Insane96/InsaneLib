@@ -1,4 +1,4 @@
-# Upcoming
+# 2.5.7.0
 * Fixed health above the base max health (e.g. given by armor) being lost when loading entities and players, e.g. when relogging ([MC-17876](https://bugs.mojang.com/browse/MC-17876)). Can be disabled in the config
 
 # 2.5.6.0
