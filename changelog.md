@@ -1,3 +1,6 @@
+# Upcoming
+* Fixed health above the base max health (e.g. given by armor) being lost when loading entities and players, e.g. when relogging ([MC-17876](https://bugs.mojang.com/browse/MC-17876)). Can be disabled in the config
+
 # 2.5.6.0
 * Living entities now stay wet for 5 seconds (configurable) after touching water, rain, or being hit by a Splash or Lingering Water Bottle, dripping water in the meantime. Lava dries them. Being wet does nothing on its own, but other mods and data packs can use it
   * Added the `insanelib:wet` entity sub predicate, usable in loot tables, advancements, enchantments, etc.
