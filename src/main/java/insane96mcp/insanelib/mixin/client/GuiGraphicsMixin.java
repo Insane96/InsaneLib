@@ -43,8 +43,14 @@ public abstract class GuiGraphicsMixin {
         return count / unit + suffix;
     }
 
+    /**
+     * Lower order than the default (1000) so this is applied first and ends up as the innermost wrapper: mods that
+     * replace the count drawing (e.g. Reliable Recount with its own smaller font) skip it instead of having their
+     * text shrunk again, while mods that still call the original draw get the shrink.
+     */
     @WrapOperation(method = "renderItemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;IIIZ)I"))
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;IIIZ)I"),
+            order = 900)
     private int insanelib$drawCount(GuiGraphics instance, Font font, String text, int x, int y, int color, boolean dropShadow, Operation<Integer> original, @Local(argsOnly = true) ItemStack stack) {
         // Based on the count and not on the text length, as abbreviated counts (e.g. 1k) are short
         if (ItemComponentsFeature.disableShrinkStackCount || text == null || (!ItemComponentsFeature.alwaysShrinkStackCount && stack.getCount() <= 99))
