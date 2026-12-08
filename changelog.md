@@ -1,3 +1,7 @@
+# Upcoming
+* Light level in NBT Tag is now disabled by default
+  * Was a bit heavy performance wise
+
 # 2.5.7.1
 * Fixed compatibility with Reliable Recount mod
 

@@ -32,6 +32,8 @@ public class NbtTags extends Feature {
 
 	@Config
 	public static Boolean applyNoAmmoConsumptionToPillagers = false;
+	@Config(description = "If true, you can read the current entity's light level through commands")
+	public static Boolean saveLightLevelIntoEntities = false;
 
 	@Override
 	public void init(Module module, boolean enabledByDefault, boolean canBeDisabled) {
@@ -64,8 +66,10 @@ public class NbtTags extends Feature {
 
 	@SubscribeEvent
 	public void onLivingTick(EntityTickEvent.Pre event) {
-		if (event.getEntity().level().isClientSide
+		if (saveLightLevelIntoEntities
+				|| event.getEntity().level().isClientSide
 				|| event.getEntity().getServer() == null
+				|| !(event.getEntity() instanceof LivingEntity)
 				|| (event.getEntity().getServer().getTickCount() + event.getEntity().getId()) % 2 == 0)
 			return;
 
