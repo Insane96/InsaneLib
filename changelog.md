@@ -1,4 +1,4 @@
-# Upcoming
+# 2.5.8.0
 * Light level in NBT Tag is now disabled by default
   * Was a bit heavy performance wise
 
