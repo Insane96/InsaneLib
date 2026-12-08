@@ -66,7 +66,7 @@ public class NbtTags extends Feature {
 
 	@SubscribeEvent
 	public void onLivingTick(EntityTickEvent.Pre event) {
-		if (saveLightLevelIntoEntities
+		if (!saveLightLevelIntoEntities
 				|| event.getEntity().level().isClientSide
 				|| event.getEntity().getServer() == null
 				|| !(event.getEntity() instanceof LivingEntity)
