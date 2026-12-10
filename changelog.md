@@ -1,3 +1,6 @@
+# 2.5.8.1
+* Better Falling Blocks no longer places falling blocks where they can't survive: they break like in vanilla (e.g. Ecologics' coconuts now break and spawn Coconut Crabs again)
+
 # 2.5.8.0
 * Light level in NBT Tag is now disabled by default
   * Was a bit heavy performance wise

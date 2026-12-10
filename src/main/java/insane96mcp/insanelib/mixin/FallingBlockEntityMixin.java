@@ -235,7 +235,11 @@ public abstract class FallingBlockEntityMixin extends Entity implements BetterFa
                 ));
             }
         } else if (canReplaceAtPos || canBreakAtPos) {
-            this.insanelib$place(stateAt, block, blockPos, canBreakAtPos);
+            //Like vanilla, blocks that can't survive where they land break instead of being placed (e.g. Ecologics' Hanging Coconuts, which spawn Coconut Crabs in onBrokenAfterFall)
+            if (!this.blockState.canSurvive(this.level(), blockPos))
+                this.insanelib$handleFailedPlacement(block, blockPos);
+            else
+                this.insanelib$place(stateAt, block, blockPos, canBreakAtPos);
         }
         else if (!breakInstaBreak && isInstaBreak) {
             this.insanelib$handleFailedPlacement(block, blockPos);
