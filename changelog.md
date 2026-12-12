@@ -1,3 +1,6 @@
+# Upcoming
+* Scheduling a task from outside the server thread (e.g. from the client side) now throws an error pointing at the mod that did it, instead of the task being silently run by the server on client data, causing random crashes later on
+
 # 2.5.8.1
 * Better Falling Blocks no longer places falling blocks where they can't survive: they break like in vanilla (e.g. Ecologics' coconuts now break and spawn Coconut Crabs again)
 
