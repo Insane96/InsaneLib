@@ -1,4 +1,4 @@
-# Upcoming
+# 2.5.9.0
 * Scheduling a task from outside the server thread (e.g. from the client side) now throws an error pointing at the mod that did it, instead of the task being silently run by the server on client data, causing random crashes later on
 
 # 2.5.8.1
