@@ -6,18 +6,24 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import insane96mcp.insanelib.core.feature.Feature;
 import insane96mcp.insanelib.event.ILEventFactory;
 import insane96mcp.insanelib.module.base.Fixes;
+import insane96mcp.insanelib.module.base.NbtTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.function.Consumer;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin extends Entity {
@@ -60,6 +66,11 @@ public abstract class LivingEntityMixin extends Entity {
     private void onAddEatEffect(FoodProperties foodProperties, CallbackInfo ci) {
         if (ILEventFactory.onAddEatEffect(self(), foodProperties))
             ci.cancel();
+    }
+
+    @WrapOperation(method = "dropFromLootTable", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/storage/loot/LootTable;getRandomItems(Lnet/minecraft/world/level/storage/loot/LootParams;JLjava/util/function/Consumer;)V"))
+    private void insanelib$applyDropsMultiplier(LootTable lootTable, LootParams params, long seed, Consumer<ItemStack> output, Operation<Void> original) {
+        original.call(lootTable, params, seed, NbtTags.applyDropsMultiplier(self(), output));
     }
 
     @Unique
