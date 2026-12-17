@@ -511,6 +511,7 @@ public class Module {
                     .filter(m -> !modulesWithFeatures.contains(m))
                     .forEach(m -> InsaneLib.LOGGER.warn("Module {} has no features, so it doesn't appear in any config", m.getId()));
             featureAnnotations.clear();
+            checkFeatureNames();
         }
     }
 
@@ -535,10 +536,61 @@ public class Module {
         return loadedFeatures.get(featureClazz);
     }
 
+    /**
+     * The feature with the given name (case-insensitive). As the name drops the words Feature, Server, Client and Common
+     * from the class name, a feature and its {@code <Feature>Common}/{@code <Feature>Client} share the same name: the main
+     * one (whose class doesn't end with Common or Client) is preferred. The choice doesn't depend on the order in which
+     * the features are loaded; when it's still ambiguous the class with the lowest name is returned (see {@link #checkFeatureNames()}).
+     */
     public static Optional<Feature> getFeature(String name) {
+        List<Feature> matches = getFeaturesNamed(name);
+        if (matches.size() <= 1)
+            return matches.stream().findFirst();
+        return pickFeature(matches);
+    }
+
+    private static List<Feature> getFeaturesNamed(String name) {
         return loadedFeatures.values()
                 .stream()
                 .filter(feature -> feature.getName().equalsIgnoreCase(name))
-                .findFirst();
+                .toList();
+    }
+
+    /**
+     * Picks among features with the same name the main one, or the one with the lowest class name if there isn't exactly one
+     */
+    private static Optional<Feature> pickFeature(List<Feature> sameName) {
+        List<Feature> mainFeatures = sameName.stream()
+                .filter(Module::isMainFeature)
+                .toList();
+        List<Feature> candidates = mainFeatures.isEmpty() ? sameName : mainFeatures;
+        return candidates.stream()
+                .min(Comparator.comparing(feature -> feature.getClass().getName()));
+    }
+
+    /**
+     * Whether the feature isn't a {@code <Feature>Common} or {@code <Feature>Client} complementing another one with the same name
+     */
+    private static boolean isMainFeature(Feature feature) {
+        String className = feature.getClass().getSimpleName();
+        return !className.endsWith("Common") && !className.endsWith("Client");
+    }
+
+    /**
+     * Warns about features with the same name where none is clearly the main one, as looking them up by name
+     * (e.g. with the {@code insanelib:feature_enabled} condition) can't tell them apart.
+     */
+    private static void checkFeatureNames() {
+        loadedFeatures.values().stream()
+                .collect(Collectors.groupingBy(feature -> feature.getName().toLowerCase(Locale.ROOT), LinkedHashMap::new, Collectors.toList()))
+                .forEach((name, sameName) -> {
+                    if (sameName.size() <= 1 || sameName.stream().filter(Module::isMainFeature).count() == 1)
+                        return;
+                    String classes = sameName.stream()
+                            .map(feature -> feature.getClass().getName())
+                            .sorted()
+                            .collect(Collectors.joining(", "));
+                    InsaneLib.LOGGER.warn("Features {} have the same name \"{}\" and none of them is clearly the main one (the only one whose class doesn't end with Common or Client). Looking them up by name will use {}", classes, sameName.getFirst().getName(), pickFeature(sameName).map(f -> f.getClass().getName()).orElse(null));
+                });
     }
 }

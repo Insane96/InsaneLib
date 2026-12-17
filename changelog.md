@@ -1,3 +1,7 @@
+# Upcoming
+* Fixed the `insanelib:feature_enabled` conditions (in data packs and loot tables) checking the wrong feature when a feature and its Common/Client counterpart have the same name: the main feature is now always used, so disabling it also disables the content depending on it
+  * A warning is now logged when two features share the same name and none of them is clearly the main one
+
 # 2.5.10.0
 * Added the `drops_multiplier` NBT tag, multiplying the items dropped by mobs' loot tables when they die (equipment isn't affected). Decimal values are a chance for one more item
   * Mods can set it with `NbtTags.setDropsMultiplier`
