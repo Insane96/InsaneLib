@@ -15,6 +15,7 @@
 		"CreeperMixin",
 		"CrossbowItemMixin",
 		"DataComponentsMixin",
+		"DistanceManagerMixin",
 		"DrownedMoveControlMixin",
 		"EnchantmentHelperMixin",
 		"EntityMixin",
