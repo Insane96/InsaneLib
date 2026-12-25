@@ -1,4 +1,4 @@
-# Upcoming
+# 2.5.11.0
 * When a mod loads a chunk while the server is loading or unloading chunks (which crashes the server with a `ConcurrentModificationException` in `DistanceManager`, without naming the mod), the log now shows an error with the stack trace of the mod that did it
 
 # 2.5.10.1
